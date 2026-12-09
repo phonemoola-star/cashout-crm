@@ -37,6 +37,9 @@ nav#tabs a .i{display:block;font-size:22px;line-height:28px}nav#tabs a.on{color:
 .muted{color:var(--mut);font-size:13px}
 .pill{display:inline-block;padding:2px 8px;border-radius:999px;background:#ccfbf1;color:var(--pri2);font-size:12px;font-weight:600}
 .pill.red{background:#fee2e2;color:var(--bad)}.pill.amber{background:#fef3c7;color:#92400e}.pill.gray{background:#e5e7eb;color:#374151}
+.conn{display:block;padding:10px 12px;border-radius:12px;margin:0 0 10px;font-size:14px;text-decoration:none}.conn.bad-b{background:#fee2e2;color:#7f1d1d;border:1px solid #fca5a5}.conn.ok-b{background:#dcfce7;color:#14532d;border:1px solid #86efac}
+.devgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}.devbtn{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:58px;padding:8px 12px;border-radius:12px;border:2px solid #d1d5db;background:#fff;font-size:16px;color:var(--ink);text-align:left}.devbtn span{font-size:12px;color:var(--mut)}.devbtn.on{border-color:var(--pri);background:#ccfbf1}
+.item.sub{padding-left:22px;background:#f9fafb}.item.grp{font-size:16px}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;-webkit-overflow-scrolling:touch}.chip{white-space:nowrap;padding:8px 14px;border-radius:999px;background:#e5e7eb;border:0;font-size:14px;min-height:40px;color:var(--ink)}.chip.on{background:var(--pri);color:#fff}
 .toggle{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin:6px 0;min-height:52px;font-size:15px;color:var(--ink)}
 .toggle span{flex:1}.toggle em{font-style:normal;font-weight:700;color:var(--bad)}
@@ -169,7 +172,7 @@ function looksVariant(s){return !s||/^(\d+(\.\d+)?\s?(gb|tb)\b|unlk|lock|unlocke
 function parseBlocks(csv){const rows=parseCSV(csv);const items=[],info=[];let globalDeds=[];
  let heading='',cols=[],block={deds:[],items:[],hadItems:false},lastModel='';const flush=()=>{for(const it of block.items)it.deds=dedupeDeds(it.deds.concat(block.deds));block.items.forEach(it=>delete it._b)};
  const closeBlock=()=>{if(!block.items.length){if(!items.length)globalDeds=globalDeds.concat(block.deds)}else flush()};
- const newBlock=h=>{closeBlock();heading=h;block={deds:[],items:[]}};
+ const newBlock=h=>{closeBlock();heading=h;lastModel='';block={deds:[],items:[]}};
  rows.forEach((r,ri)=>{const cells=r.map(x=>String(x==null?'':x).trim());const nz=cells.map((t,j)=>[j,t]).filter(x=>x[1]);if(!nz.length)return;
   const priceIdx=[];cells.forEach((t,j)=>{if(j>=1&&priceVal(t)!=null)priceIdx.push(j)});
   const labelHits=nz.filter(([j,t])=>j>=1&&isLabelCell(t)).length;const hasPrice=priceIdx.length>0;if(!hasPrice&&nz.some(([j,t])=>j>=1&&/^-\$?[\d,]+(\.\d+)?$/.test(t)))return;
@@ -190,7 +193,7 @@ function parseBlocks(csv){const rows=parseCSV(csv);const items=[],info=[];let gl
   if(hasPrice&&nz.some(([j,t])=>j<priceIdx[0]&&t&&priceVal(t)==null)){const first=priceIdx[0];const firstCol=cols.reduce((m,c,j)=>c&&!c.pureOnly?Math.min(m,j):m,99);const labEnd=Math.min(first,firstCol<99?firstCol:first);const lab=[];for(let j=0;j<labEnd;j++)if(cells[j]&&!/^(offer|ask|n\/a|#\w+[!?]?|\.|-+)$/i.test(cells[j]))lab.push([j,cells[j]]);
    const rowDeds=[];const labT=lab.map(([j,t])=>{const ds=parseDeds(t);if(ds.length){rowDeds.push(...ds);return t.replace(/\s*\(.*$/,'').replace(/\s+[-–]\s*\$?\d.*$/,'').trim()}return t});
    const l0=labT[0]||'';const hasOwnModel=cells[0]&&!looksVariant(labT[0]);
-   const model=(hasOwnModel?labT[0]:(lastModel&&!heading?lastModel:heading||lastModel))||'';if(hasOwnModel)lastModel=labT[0];
+   const model=(hasOwnModel?labT[0]:(lastModel||heading))||'';if(hasOwnModel)lastModel=labT[0];
    const rest=hasOwnModel?labT.slice(1):labT;let storage='';const sm=rest.concat(hasOwnModel?[]:[]).filter(x=>/^\d+(\.\d+)?\s?(gb|tb)\b/i.test(x));const allSm=labT.filter(x=>/(^|\s)\d+\s?(gb|tb)\b/i.test(x));
    if(hasOwnModel&&!sm.length){const e=labT.join(' ').match(/(^|\s)(\d+(\.\d+)?\s?(gb|tb))\b/ig);if(e&&e.length===1)storage=e[0].trim().replace(/\s/g,'').toUpperCase()}else if(sm.length===1)storage=sm[0].match(/\d+(\.\d+)?\s?(gb|tb)/i)[0].replace(/\s/g,'').toUpperCase();else if(!hasOwnModel&&allSm.length===1)storage=allSm[0].match(/\d+\s?(gb|tb)/i)[0].replace(/\s/g,'').toUpperCase();
    const variant=rest.filter(x=>x).map(x=>storage&&x.toUpperCase().replace(/\s/g,'').startsWith(storage)?x.replace(/^\s*\d+(\.\d+)?\s?(gb|tb)\s*/i,''):x).filter(Boolean).join(' · ');
@@ -204,12 +207,20 @@ function parseBlocks(csv){const rows=parseCSV(csv);const items=[],info=[];let gl
    block.items.push(it);items.push(it);return}
   /* text-only rows */
   if(!hasPrice){const texts=nz.map(x=>x[1]);
+   {const own=c0&&c0.length<=45&&!/[=:]/.test(c0)&&!/^\d+$/.test(c0)&&!parseDeds(c0).length&&!looksVariant(c0);const askOnly=nz.length>1&&nz.slice(1).every(([j,t])=>j===1?looksVariant(t):/^(ask|offer|soon|n\/a|-)$/i.test(t));
+    if(own&&askOnly){lastModel=c0.replace(/\s+/g,' ').trim();return}}
    if(texts.length===1&&nz[0][0]===0&&c0.length<=45&&!parseDeds(c0).length&&!/[=:]|ask\b/i.test(c0)&&!/^\d+$/.test(c0)){newBlock(c0);return}
    if(texts.length>1&&items.length)return;if(texts.every(t=>/\d\s?(gb|tb)\b|"|\bm\d\b|\bgen\b|\binch\b/i.test(t)&&!/\$|\boff\b|cracked|\bbad\b|missing/i.test(t)))return;let any=false;for(const t of texts){const ds=parseDeds(t);if(ds.length){any=true;block.deds.push(...ds)}else if(t.length>8&&t.length<260&&!items.length)info.push(t)}
    return}});
  closeBlock();
  items.forEach(it=>{it.deds=dedupeDeds(it.deds.concat(globalDeds))});
  return{items,info,globalDeds}}
+const _pbOrig=parseBlocks;parseBlocks=function(csv){const res=_pbOrig(csv);const rows=parseCSV(csv);let section='',config='';
+  rows.forEach(r=>{const cells=r.map(x=>String(x==null?'':x).trim());const nz=cells.filter(Boolean);if(!nz.length)return;
+   const labelHits=cells.filter((t,j)=>j>=1&&isLabelCell(t)).length;const hasPrice=cells.some((t,j)=>j>=1&&priceVal(t)!=null);
+   if(!hasPrice&&labelHits>=2){section=cells[0]||section;config='';return}
+   if(!hasPrice&&nz.length===1&&cells[0]&&cells[0].length<=60&&/\//.test(cells[0])&&!parseDeds(cells[0]).length){config=cells[0].replace(/\s+/g,' ');return}
+   if(hasPrice&&section&&/macbook/i.test(section)){const c0=cells[0];if(!c0||!/macbook/i.test(c0)){const it=res.items.find(it=>it.id==='r'+rows.indexOf(r));if(it){const pn=c0.replace(/\s+/g,' ').trim();it.variant=[config,pn].filter(Boolean).join(' · ');it.model=section.replace(/\s+/g,' ').trim();it.title=it.model}}}});return res};
 function dedupeDeds(a){const m=new Map();for(const d of a){const k=d.name.toLowerCase()+'|'+d.kind+'|'+d.value;const e=m.get(k);if(!e)m.set(k,Object.assign({},d,d.grades?{grades:d.grades.slice()}:{}));else if(e.grades){if(d.grades){for(const g of d.grades)if(!e.grades.includes(g))e.grades.push(g)}else delete e.grades}}return[...m.values()]}
 
 const PC=new WeakMap();
@@ -256,7 +267,7 @@ function go(h){location.hash=h}
 function viewHome(){const wk=weekStart(),td=todayISO();const recs=S.records.filter(r=>(r.date||'')>=wk);const prof=recs.map(profitOf).filter(x=>x!=null).reduce((a,b)=>a+b,0);const spent=recs.reduce((a,r)=>a+(r.paid||0),0);
  const active=S.leads.filter(l=>!['Closed','Dead'].includes(l.stage));const due=S.tasks.filter(t=>!t.done&&t.due&&t.due<=td).sort((a,b)=>a.due.localeCompare(b.due));
  const closedFees=S.leads.filter(l=>l.stage==='Closed'&&(l.closeDate||'').slice(0,7)===td.slice(0,7)).reduce((a,l)=>a+(l.assignmentFee||0),0);
- let h='<div class="stats"><a class="stat" href="#/buybacks"><b>'+recs.length+'</b><span>Buybacks this week</span></a><a class="stat" href="#/buybacks"><b class="'+(prof>=0?'ok':'bad')+'">'+money(prof)+'</b><span>Profit this week (spent '+money(spent)+')</span></a><a class="stat" href="#/deals"><b>'+active.length+'</b><span>Deals in pipeline</span></a><a class="stat" href="#/tasks"><b class="'+(due.length?'bad':'')+'">'+due.length+'</b><span>Follow-ups due</span></a></div>';
+ let h=connBanner()+'<div class="stats"><a class="stat" href="#/buybacks"><b>'+recs.length+'</b><span>Buybacks this week</span></a><a class="stat" href="#/buybacks"><b class="'+(prof>=0?'ok':'bad')+'">'+money(prof)+'</b><span>Profit this week (spent '+money(spent)+')</span></a><a class="stat" href="#/deals"><b>'+active.length+'</b><span>Deals in pipeline</span></a><a class="stat" href="#/tasks"><b class="'+(due.length?'bad':'')+'">'+due.length+'</b><span>Follow-ups due</span></a></div>';
  h+='<div class="row"><a class="btn" href="#/offer">🧮 New offer</a><button class="btn sec" onclick="'+call('newBuyback')+'">+ Buyback</button><button class="btn sec" onclick="'+call('newLead')+'">+ Lead</button></div>';
  h+='<div class="card"><h3>Due today & overdue</h3>'+(due.length?due.map(taskRow).join(''):'<p class="muted">Nothing due. 👍</p>')+'<a class="btn sm sec" href="#/tasks">All follow-ups</a></div>';
  const byStage=STAGES.filter(s=>s!=='Dead').map(s=>[s,S.leads.filter(l=>l.stage===s).length]).filter(x=>x[1]);
@@ -267,20 +278,30 @@ function taskRow(t){const l=t.leadId?byId('leads',t.leadId):null;const late=t.du
 function viewTasks(){const open=S.tasks.filter(t=>!t.done).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9'));const done=S.tasks.filter(t=>t.done).slice(0,20);
  return'<h2>Follow-ups</h2><div class="card"><label>New reminder</label><input id="nt_title" placeholder="Call back, send contract, etc."><div class="row"><input id="nt_due" type="date" value="'+todayISO()+'"><button class="btn" onclick="'+call('addTask',null)+'">Add</button></div></div><div class="card"><h3>Open ('+open.length+')</h3>'+(open.map(taskRow).join('')||'<p class="muted">None</p>')+'</div><details class="card"><summary>Recently done</summary>'+done.map(taskRow).join('')+'</details>'}
 
-let OFF={cat:'electronics',dev:'All',q:'',item:null,grade:0,deds:{},qty:1,exp:''};
+let OFF={cat:'electronics',dev:'All',q:'',item:null,grade:0,deds:{},qty:1,exp:'',group:null,showAll:false};
 function devTypes(){const m=new Map();catalog('electronics').items.forEach(i=>m.set(i.deviceType,(m.get(i.deviceType)||0)+1));return[...m.entries()]}
 const dKey=d=>d.name+'|'+d.value;
 const dAmt=d=>d.kind==='pct'?d.value+'%':money(Math.abs(d.value));
-function viewOffer(){const sheets=activeSheets(OFF.cat);let h='<h2>Offer calculator</h2><div class="chips">'+[['electronics','📱 Electronics'],['supplies','💉 Diabetic supplies']].map(([c,l])=>'<button class="chip'+(OFF.cat===c?' on':'')+'" onclick="'+call('offCat',c)+'">'+l+'</button>').join('')+'</div>';
- if(OFF.cat==='electronics'){const dt=devTypes();if(dt.length>1)h+='<div class="chips"><button class="chip'+(OFF.dev==='All'?' on':'')+'" onclick="'+call('offDev','All')+'">All</button>'+dt.map(([d,n])=>'<button class="chip'+(OFF.dev===d?' on':'')+'" data-dev="'+esc(d)+'" onclick="'+call('offDev',d)+'">'+esc(d)+' ('+n+')</button>').join('')+'</div>'}
- if(sheets.some(s=>s.sample))h+='<p class="sample">⚠️ Using the built-in SAMPLE sheet (example prices only). Connect your buyer\'s weekly sheet in Settings → Price sheets.</p>';
+function realLoaded(){return S.sheets.some(s=>!s.sample&&s.csv&&s.role!=='info')}
+function connBanner(){const real=realLoaded();const n=catalog('electronics').items.filter(i=>!i.sample).length;const tabs=S.sheets.filter(s=>s.csv&&s.role!=='info').length;
+ if(real)return '<div class="conn ok-b" id="connbar">✓ Price sheet connected · '+tabs+' tab'+(tabs===1?'':'s')+' · '+n+' items loaded'+(S.settings.lastRefreshFail?' · <span class="bad">last refresh failed (offline?)</span>':'')+'</div>';
+ return '<a class="conn bad-b" id="connbar" href="#/settings"><b>⚠️ Not connected to price sheet, tap to connect</b><br><span>The list below is only the built-in SAMPLE (example prices). Paste your Google Sheet link in Settings to load every tab.</span></a>'}
+function viewOffer(){const sheets=activeSheets(OFF.cat);let h='<h2>Offer calculator</h2>'+connBanner()+'<div class="chips">'+[['electronics','📱 Electronics'],['supplies','💉 Diabetic supplies']].map(([c,l])=>'<button class="chip'+(OFF.cat===c?' on':'')+'" onclick="'+call('offCat',c)+'">'+l+'</button>').join('')+'</div>';
+ if(OFF.cat==='electronics'){const dt=devTypes();h+='<div class="devgrid" id="devgrid"><button class="devbtn'+(OFF.dev==='All'?' on':'')+'" data-dev="All" onclick="'+call('offDev','All')+'"><b>All devices</b><span>'+catalog('electronics').items.length+' items</span></button>'+dt.map(([d,n])=>'<button class="devbtn'+(OFF.dev===d?' on':'')+'" data-dev="'+esc(d)+'" onclick="'+call('offDev',d)+'"><b>'+esc(d)+'</b><span>'+n+' items</span></button>').join('')+'</div>'}
  if(!sheets.length)h+='<div class="card">'+(OFF.cat==='supplies'?'<b>No diabetic-supplies price sheet connected yet.</b><p class="muted">When you have the supplies price sheet, add it in <a href="#/settings">Settings → Price sheets</a>.</p>':'No price sheet yet. <a href="#/settings">Add one in Settings</a>.')+'</div>';
- const fetched=sheets.filter(s=>!s.sample&&s.fetchedAt).map(s=>s.fetchedAt);if(fetched.length)h+='<p class="muted" id="pricestamp">Prices refreshed '+esc(new Date(Math.max(...fetched)).toLocaleString('en-US',{timeZone:'America/New_York'}))+' ET · <a href="#" onclick="App.refreshAll();return false">Refresh prices</a>'+(sheets.some(s=>s.role==='info')?' · <a href="#/terms">Buyer terms & grading</a>':'')+'</p>';
- if(sheets.length)h+='<div class="card"><label>Search model / item</label><input id="offq" type="search" placeholder="'+(OFF.cat==='supplies'?'e.g. omnipod 5, g7, contour':'e.g. 15 pro max 256, s25 ultra, watch ultra, macbook air m5')+'" value="'+esc(OFF.q)+'" oninput="App.offSearch(this.value)" autocomplete="off"><div id="offres"></div></div><div id="offcalc"></div>';
+ const fetched=sheets.filter(s=>!s.sample&&s.fetchedAt).map(s=>s.fetchedAt);if(fetched.length)h+='<p class="muted" id="pricestamp">Prices refreshed '+esc(new Date(Math.max(...fetched)).toLocaleString('en-US',{timeZone:'America/New_York'}))+' ET · <a href="#" onclick="App.refreshAll();return false">Refresh prices</a>'+(S.sheets.some(s=>s.role==='info'&&s.csv)?' · <a href="#/terms">Buyer terms & grading</a>':'')+'</p>';
+ if(sheets.length)h+='<div class="card"><label>Search model / item</label><input id="offq" type="search" placeholder="'+(OFF.cat==='supplies'?'e.g. omnipod 5, g7, contour':'e.g. iphone 18, ipad pro, s25 ultra, watch ultra, macbook')+'" value="'+esc(OFF.q)+'" oninput="App.offSearch(this.value)" autocomplete="off"><div id="offres"></div></div><div id="offcalc"></div>';
  AFTER=()=>{renderOffRes();renderOffCalc()};return h}
 function findOffItem(){return OFF.item?catalog(OFF.cat).items.find(i=>i.id===OFF.item):null}
+function groupKey(i){return i.deviceType+'||'+i.title}
 function renderOffRes(){const el=$('#offres');if(!el)return;const toks=OFF.q.toLowerCase().split(/\s+/).filter(Boolean);const items=catalog(OFF.cat).items.filter(i=>{if(OFF.cat==='electronics'&&OFF.dev!=='All'&&i.deviceType!==OFF.dev)return false;const s=(i.deviceType+' '+i.title+' '+i.model+' '+i.storage+' '+(i.variant||'')).toLowerCase().replace(/gb\b/g,' gb ');return toks.every(t=>s.includes(t.replace(/gb$/,'')))});
- el.innerHTML=items.slice(0,40).map(i=>'<button class="item'+(i.id===OFF.item?' on':'')+'" onclick="'+call('offPick',i.id)+'"><b>'+esc(i.title)+'</b> '+esc(i.storage)+' <span class="muted">'+esc(i.variant||'')+'</span> <span class="muted" style="float:right">up to '+money(Math.max(...i.prices.map(p=>p.price)))+'</span><br><span class="pill gray">'+esc(i.deviceType)+'</span>'+(i.sample?' <span class="pill amber">sample</span>':'')+'</button>').join('')+(items.length>40?'<p class="muted">'+(items.length-40)+' more… keep typing</p>':'')+(!items.length?'<p class="muted">No match.</p>':'')}
+ const groups=[];const gm=new Map();items.forEach(i=>{const k=groupKey(i);let g=gm.get(k);if(!g){g={k,title:i.title,dev:i.deviceType,items:[]};gm.set(k,g);groups.push(g)}g.items.push(i)});
+ let out='';const LIMIT=OFF.showAll?100000:60;const shownG=groups.slice(0,LIMIT);
+ for(const g of shownG){const open=OFF.group===g.k||groups.length<=12||toks.length>0;const maxP=Math.max(...g.items.flatMap(i=>i.prices.map(p=>p.price)));
+  out+='<button class="item grp'+(OFF.group===g.k?' on':'')+'" data-grp="'+esc(g.k)+'" onclick="'+call('offGroup',g.k)+'"><b>'+esc(g.title)+'</b> <span class="muted" style="float:right">up to '+money(maxP)+'</span><br><span class="pill gray">'+esc(g.dev)+'</span> <span class="muted">'+g.items.length+' option'+(g.items.length===1?'':'s')+'</span> <span style="float:right">'+(open?'▾':'▸')+'</span></button>';
+  if(open){for(const i of g.items){const sub=[i.storage,i.variant].filter(Boolean).join(' · ')||'Standard';out+='<button class="item sub'+(i.id===OFF.item?' on':'')+'" data-item="'+esc(i.id)+'" onclick="'+call('offPick',i.id)+'">↳ '+esc(sub)+' <span class="muted" style="float:right">up to '+money(Math.max(...i.prices.map(p=>p.price)))+'</span><br><span class="muted" style="font-size:12px">'+i.prices.map(p=>esc(p.label)).join(' · ')+'</span></button>'}}}
+ if(groups.length>LIMIT)out+='<button class="btn sec block" onclick="App.offShowAll()">Show all '+groups.length+' models</button>';
+ el.innerHTML=(groups.length?'<p class="muted" style="margin:6px 0">'+groups.length+' model'+(groups.length===1?'':'s')+' · '+items.length+' priced option'+(items.length===1?'':'s')+'. Tap a model to see its storage / lock options.</p>':'<p class="muted">No match.</p>')+out}
 function offDeds(it,gl){const cat=catalog(OFF.cat);const g=cat.globalDeds.filter(d=>dedApplies(d,it));const lab=gl;const own=it.deds.filter(d=>!d.grades||d.grades.includes(lab));return own.concat(g)}
 function renderOffCalc(){const el=$('#offcalc');if(!el)return;const cat=catalog(OFF.cat);const it=cat.items.find(i=>i.id===OFF.item);if(!it){el.innerHTML='';return}const st=S.settings;const gi=Math.min(OFF.grade,it.prices.length-1);const base=it.prices[gi].price;const all=offDeds(it,it.prices[gi].label);const sel=all.filter(d=>OFF.deds[dKey(d)]);
  const c=calcOffer({base,deds:sel,qty:OFF.qty,marginType:st.marginType,marginValue:st.marginValue,round5:st.round5,pctMode:st.pctMode});
@@ -417,7 +438,9 @@ const App={setF,
  delRecord(id){if(!confirm('Delete this buyback record?'))return;S.records=S.records.filter(r=>r.id!==id);saveNow();go('#/buybacks')},
  bbSearch(v){BBQ=v;renderBB()},
  offCat(c){OFF={cat:c,dev:'All',q:'',item:null,grade:0,deds:{},qty:1,exp:''};rerender()},
- offDev(d){OFF.dev=d;OFF.item=null;OFF.deds={};rerender()},
+ offDev(d){OFF.dev=d;OFF.item=null;OFF.deds={};OFF.group=null;OFF.showAll=false;rerender();const e=$('#offres');if(e)e.scrollIntoView({block:'start'})},
+ offGroup(k){OFF.group=OFF.group===k?null:k;renderOffRes()},
+ offShowAll(){OFF.showAll=true;renderOffRes()},
  offSearch(v){OFF.q=v;renderOffRes()},
  offPick(id){OFF.item=id;OFF.grade=0;OFF.deds={};OFF.qty=1;renderOffRes();renderOffCalc();const c=$('#offcalc');if(c)c.scrollIntoView({behavior:'smooth'})},
  offGrade(i){OFF.grade=i;renderOffCalc()},
@@ -459,7 +482,7 @@ const App={setF,
  setKey(v){v=v.trim();if(v)localStorage.setItem(KEYK,v);else localStorage.removeItem(KEYK);toast('RentCast key saved on this phone')},
  async addSheet(){const name=$('#ns_name').value.trim()||'Price sheet';const url=$('#ns_url').value.trim();const sh={id:uid(),name,category:$('#ns_cat').value,role:$('#ns_role').value,url,csv:'',map:null};S.sheets.push(sh);saveNow();if(url){try{await fetchSheet(sh);toast('Sheet fetched')}catch(e){sh.error=e.message;toast('Fetch failed: '+e.message)}}saveNow();go('#/sheet/'+sh.id)},
  async refreshSheet(id){const sh=byId('sheets',id);try{await fetchSheet(sh);toast('Prices refreshed')}catch(e){sh.error=e.message;toast('Fetch failed: '+e.message)}saveNow();rerender()},
- async refreshAll(quiet){const hs=S.sheets.filter(s=>s.url);let ok=0,bad=0;await Promise.all(hs.map(async sh=>{try{await fetchSheet(sh);ok++}catch(e){sh.error=e.message;bad++}}));if(ok&&!S.settings.autoSamplesOff&&S.sheets.some(s=>s.csv&&!s.sample)){S.settings.useSamples=false;S.settings.autoSamplesOff=true}await saveNow();if(!quiet)toast(hs.length?'Refreshed '+ok+(bad?', '+bad+' failed':''):'No sheets connected yet (sample in use)');const a=document.activeElement;if(!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.value))rerender();return{ok,bad}},
+ async refreshAll(quiet){const hs=S.sheets.filter(s=>s.url);let ok=0,bad=0;await Promise.all(hs.map(async sh=>{try{await fetchSheet(sh);ok++}catch(e){sh.error=e.message;bad++}}));S.settings.lastRefreshFail=bad>0&&ok===0;if(ok&&!S.settings.autoSamplesOff&&S.sheets.some(s=>s.csv&&!s.sample)){S.settings.useSamples=false;S.settings.autoSamplesOff=true}await saveNow();if(!quiet)toast(hs.length?'Refreshed '+ok+(bad?', '+bad+' failed':''):'No sheets connected yet (sample in use)');const a=document.activeElement;if(!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.value))rerender();return{ok,bad}},
  async autoRefresh(){if(S.settings.fixitId)ensurePresets(S.settings.fixitId);if(!S.sheets.some(s=>s.url))return;await App.refreshAll(true)},
  async connect(raw){const m=String(raw||'').match(/\/d\/([\w-]{20,})/)||String(raw||'').trim().match(/^([\w-]{20,})$/);if(!m){toast('That is not a Google Sheet link');return}S.settings.fixitId=m[1];ensurePresets(m[1]);saveNow();const r=await App.refreshAll(true);toast(r.ok?'Connected: '+r.ok+' tabs loaded':'Could not load the sheet. Is it shared as "anyone with the link"?');go('#/offer')},
  connectBox(){App.connect($('#fx_link').value)},
@@ -481,9 +504,9 @@ window.CRM_TEST={parseBlocks,parseDeds,luhnValid,imeiStatus,calcOffer,parseCSV,p
 
 (async()=>{await load();try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(p=>{if(!p)navigator.storage.persist()})}catch(e){}
  window.addEventListener('hashchange',route);route();setTimeout(()=>App.autoRefresh(),50);
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&saveTimer)saveNow()});window.addEventListener('pagehide',()=>{if(saveTimer)saveNow()});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&saveTimer)saveNow();else if(document.visibilityState==='visible')App.autoRefresh()});window.addEventListener('online',()=>App.autoRefresh());setInterval(()=>{if(document.visibilityState==='visible')App.autoRefresh()},10*60*1000);window.addEventListener('pagehide',()=>{if(saveTimer)saveNow()});
  window.addEventListener('afterprint',()=>{$('#print').innerHTML='';document.title='Cashout CRM'});
- if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js?v=3').catch(()=>{});
  document.body.dataset.ready='1'})();
 </script>
 </body></html>
