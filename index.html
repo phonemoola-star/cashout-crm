@@ -57,6 +57,29 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;b
 .doc .sigimg{max-width:100%;height:110px;display:block}.doc .sigline{border-top:1px solid #000;margin-top:4px;font-size:11px}
 .conf{background:#7f1d1d;color:#fff;padding:6px 10px;font-weight:700;text-align:center;margin-bottom:8px}
 @media print{body{background:#fff;padding:0}header,nav,main,#toast{display:none!important}#print{display:block!important}.doc{border:0;padding:0}@page{margin:14mm}}
+
+.wiz-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 10px}
+.wiz-head h2{margin:0}
+.wiz-steps{display:flex;gap:6px;margin:0 0 12px}
+.wiz-dot{flex:1;height:6px;border-radius:99px;background:#e5e7eb}
+.wiz-dot.done{background:var(--pri)}.wiz-dot.now{background:#0f172a}
+.wiz-big{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.wiz-choice{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:86px;padding:14px 10px;border:2px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);font-size:17px;font-weight:700;cursor:pointer;text-align:center}
+.wiz-choice small{font-size:12px;font-weight:500;color:var(--mut);margin-top:4px}
+.wiz-choice.on{border-color:var(--pri);background:#f0fdfa;color:#0f766e}
+.wiz-grade{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:58px;padding:12px 14px;border:2px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);font-size:16px;font-weight:700;cursor:pointer;margin:8px 0;text-align:left}
+.wiz-grade.on{border-color:var(--pri);background:#f0fdfa;color:#0f766e}
+.wiz-grade span{font-size:15px;font-weight:600;color:#0f766e}
+.sk-box{padding:12px;border-radius:12px;margin:10px 0;font-size:14px;border:1px solid var(--line);background:#f8fafc}
+.sk-box.sk-red{background:#fef2f2;border:2px solid #dc2626;color:#7f1d1d}
+.sk-box.sk-amber{background:#fffbeb;border:1px solid #f59e0b;color:#78350f}
+.sk-box.sk-ok{background:#f0fdf4;border:1px solid #16a34a;color:#14532d}
+.sk-box ul{margin:6px 0 0 18px;padding:0}
+.sync-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:12px;margin:0 0 12px;font-size:14px}
+.sync-bar.ok{background:#f0fdf4;border:1px solid #86efac;color:#14532d}
+.sync-bar.pend{background:#fffbeb;border:1px solid #fcd34d;color:#78350f}
+.sync-bar.err{background:#fef2f2;border:1px solid #fca5a5;color:#7f1d1d}
+.btn.go-close{background:#15803d;font-size:17px;min-height:52px}
 </style></head><body>
 <header><h1>Cashout CRM</h1><a href="#/tasks">🔔</a></header>
 <main id="app"><p class="muted">Loading…</p></main>
@@ -81,6 +104,9 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');cl
 
 /* ---------- constants ---------- */
 const KEYK='ccrm_rentcast_key';
+const BRIDGE_URL_K='ccrm_bridge_url';
+const BRIDGE_TOK_K='ccrm_bridge_token';
+const LOCK_CARRIERS=['Unlocked','Verizon','AT&T','T-Mobile','Other','Locked'];
 const STAGES=['Lead','Contacted / Seller call','Appointment','Offer made','Under contract','Marketed to buyers','Assigned','Closed','Dead'];
 const MOTIV=['Behind on payments / pre-foreclosure','Inherited / probate','Divorce','Relocating / job change','Vacant property','Tired landlord / bad tenants','Needs major repairs','Code violations','Tax liens / back taxes','Health or age reasons','Wants to close in under 60 days','Flexible on price','High equity / free and clear'];
 const CADENCE=[[1,'Follow-up #1 (call + text)'],[3,'Follow-up #2 (call)'],[7,'Follow-up #3 (text)'],[14,'Follow-up #4 (call)'],[30,'Follow-up #5 (check-in)'],[60,'Follow-up #6 (nurture)'],[90,'Follow-up #7 (nurture)'],[180,'Follow-up #8 (long-term)']];
@@ -240,7 +266,7 @@ const byId=(coll,id)=>S[coll].find(x=>x.id===id);
 const custOf=r=>r&&r.customerId?byId('customers',r.customerId):null;
 function profitOf(r){if(r.paid==null)return null;if(r.salePrice!=null)return round2(r.salePrice-r.paid);if(r.buyerPayout!=null)return round2(r.buyerPayout-r.paid);return null}
 function newCustomer(){const used=new Set(S.customers.map(c=>(c.alias||'').toLowerCase()));const c={id:uid(),no:'C-'+(++S.seq.customer),alias:genAlias(used),realName:'',phone:'',idNotes:'',createdAt:Date.now()};S.customers.unshift(c);return c}
-function newRecord(p){const r=Object.assign({id:uid(),no:'B-'+(++S.seq.record),date:todayISO(),createdAt:Date.now(),kind:'phone',customerId:null,model:'',storage:'',grade:'',qty:1,imei:'',expDate:'',deductions:'',condition:'',buyerPayout:null,offer:null,paid:null,soldTo:'',salePrice:null,saleDate:'',notes:'',signature:null,signedAt:null},p||{});S.records.unshift(r);save();return r}
+function newRecord(p){const r=Object.assign({id:uid(),no:'B-'+(++S.seq.record),date:todayISO(),createdAt:Date.now(),kind:'phone',customerId:null,model:'',storage:'',grade:'',qty:1,imei:'',lockCarrier:'',expDate:'',deductions:'',condition:'',buyerPayout:null,offer:null,paid:null,soldTo:'',salePrice:null,saleDate:'',notes:'',signature:null,signedAt:null,closed:false,closedAt:null,sickw:null,syncStatus:'',syncedAt:null,syncRow:null,syncError:''},p||{});S.records.unshift(r);save();return r}
 function arvOf(l){const comps=(l.comps||[]).filter(c=>c.use&&c.price>0);const pps=comps.filter(c=>c.sqft>0).map(c=>c.price/c.sqft);const ppsf=avg(pps);const byPpsf=ppsf&&l.sqft?round2(ppsf*l.sqft):null;const avgP=comps.length?round2(avg(comps.map(c=>c.price))):null;
  const opts={ppsf:byPpsf,avg:avgP,rentcast:l.rcValue??null,manual:l.arvManual??null};const m=l.arvMethod||'auto';
  if(m!=='auto')return{arv:opts[m],how:m,opts,ppsf};const order=['manual','ppsf','avg','rentcast'];for(const k of order)if(opts[k]!=null)return{arv:opts[k],how:k,opts,ppsf};return{arv:null,how:'none',opts,ppsf}}
@@ -259,7 +285,7 @@ function fld(coll,o,key,label,opt={}){const t=opt.type||'text';const v=o[key]??'
  else c='<input type="'+t+'" value="'+esc(v)+'"'+h+(t==='tel'?' inputmode="tel"':'')+'>';
  return'<label>'+esc(label)+'</label>'+c}
 function obj(coll,id){return coll==='settings'?S.settings:byId(coll,id)}
-function setF(coll,id,key,el){const o=obj(coll,id);if(!o)return;let v;if(el.type==='checkbox')v=el.checked;else if(el.dataset.num!==undefined)v=num(el.value);else v=el.value;o[key]=v;o.updatedAt=Date.now();save();if(REFRESH)REFRESH(key)}
+let saleSyncTimers={};function setF(coll,id,key,el){const o=obj(coll,id);if(!o)return;let v;if(el.type==='checkbox')v=el.checked;else if(el.dataset.num!==undefined)v=num(el.value);else v=el.value;o[key]=v;o.updatedAt=Date.now();save();if(REFRESH)REFRESH(key);if(coll==='records'&&o.closed&&o.imei&&(key==='salePrice'||key==='saleDate'||key==='lockCarrier'||key==='paid'||key==='notes')){o.syncStatus='pending';clearTimeout(saleSyncTimers[id]);saleSyncTimers[id]=setTimeout(()=>{App.syncRecord(id,true)},900)}}
 function rerender(){const y=window.scrollY;route();window.scrollTo(0,y)}
 function go(h){location.hash=h}
 
@@ -278,7 +304,138 @@ function taskRow(t){const l=t.leadId?byId('leads',t.leadId):null;const late=t.du
 function viewTasks(){const open=S.tasks.filter(t=>!t.done).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9'));const done=S.tasks.filter(t=>t.done).slice(0,20);
  return'<h2>Follow-ups</h2><div class="card"><label>New reminder</label><input id="nt_title" placeholder="Call back, send contract, etc."><div class="row"><input id="nt_due" type="date" value="'+todayISO()+'"><button class="btn" onclick="'+call('addTask',null)+'">Add</button></div></div><div class="card"><h3>Open ('+open.length+')</h3>'+(open.map(taskRow).join('')||'<p class="muted">None</p>')+'</div><details class="card"><summary>Recently done</summary>'+done.map(taskRow).join('')+'</details>'}
 
-let OFF={cat:'electronics',dev:'All',q:'',item:null,grade:0,deds:{},qty:1,exp:'',group:null,showAll:false};
+
+/* ---------- Bridge, SickW & Google Sheet sync ---------- */
+function normalizeImei(v){return String(v||'').replace(/[^0-9A-Za-z]/g,'').toUpperCase()}
+function getBridgeCfg(){const url=(localStorage.getItem(BRIDGE_URL_K)||'').trim();const token=(localStorage.getItem(BRIDGE_TOK_K)||'').trim();return{url,token,configured:Boolean(url&&token)}}
+async function bridgePost(payload){
+ const cfg=getBridgeCfg();
+ if(!cfg.configured)throw new Error('Bridge URL and Token are not set in Settings');
+ const res=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({},payload,{token:cfg.token})),redirect:'follow'});
+ const txt=await res.text();
+ let json;try{json=JSON.parse(txt)}catch(e){throw new Error('Bridge returned non-JSON (HTTP '+res.status+')')}
+ if(!res.ok||json.ok===false)throw new Error(json.error||('Bridge error (HTTP '+res.status+')'));
+ return json;
+}
+function mapGradeToCondition(grade,dedsText){
+ const g=String(grade||'').trim();
+ if(/doa|parts|not testable|no power|chimera/i.test(g))return'Parts';
+ if(/^d\b|grade\s*d|\bd\s*grade|cracked/i.test(g))return'Cracked';
+ if(/sealed|open|^a\b|grade\s*a|\ba\s*grade|like new/i.test(g))return'Like New';
+ if(/^b\b|grade\s*b|\bb\s*grade|good/i.test(g))return'Good';
+ if(/^c\b|grade\s*c|\bc\s*grade|fair/i.test(g))return'Fair';
+ if(/crack/i.test(String(dedsText||'')))return'Cracked';
+ return'Good';
+}
+function extractStorageOnly(s){
+ const str=String(s||'').trim();
+ const m=str.match(/\b(32|64|128|256|512)\s*GB\b|\b([12])\s*TB\b/i);
+ if(m)return m[0].replace(/\s+/g,'').toUpperCase();
+ return str.replace(/\b(UNLK|LOCK|UNLOCKED|LOCKED)\b/ig,'').replace(/[·\-\s]+/g,' ').trim();
+}
+function normalizeLockCarrier(val,fallback){
+ const s=String(val||'').trim();
+ if(LOCK_CARRIERS.includes(s))return s;
+ const c=(s+' '+String(fallback||'')).toLowerCase();
+ if(/\bunlk\b|unlocked/.test(c)&&!/\blocked\b/.test(s.toLowerCase()))return'Unlocked';
+ if(/verizon|vzw/.test(c))return'Verizon';
+ if(/at&?t|\batt\b|cricket/.test(c))return'AT&T';
+ if(/t-?mobile|\btmo\b|sprint|metro/.test(c))return'T-Mobile';
+ if(/\block\b|locked/.test(c))return'Locked';
+ return s?'Other':'';
+}
+function sickwRedFlags(sk){
+ if(!sk)return[];
+ const out=[];
+ if(sk.icloudOn)out.push('iCloud / Find My is ON');
+ if(sk.blacklisted)out.push('Blacklisted IMEI');
+ if(sk.financed)out.push('Unpaid financing / balance due');
+ for(const w of (sk.warnings||[])){if(!out.some(x=>x.toLowerCase()===String(w).toLowerCase()))out.push(w)}
+ return out;
+}
+function hasSickwRedFlag(sk){return Boolean(sk&&(sk.icloudOn||sk.blacklisted||sk.financed))}
+function renderSickwBanner(sk){
+ if(!sk)return'';
+ const red=hasSickwRedFlag(sk);
+ const cls=red?'sk-red':sk.overall==='pass'?'sk-ok':'sk-amber';
+ const flags=sickwRedFlags(sk);
+ const head=red?'⚠️ WARNING — SickW Red Flag (warning only, you can still proceed)':sk.overall==='pass'?'✓ SickW Clean':'⚠️ SickW Review';
+ const meta=[sk.model,sk.storage,sk.carrier||sk.lockStatus,'iCloud: '+(sk.icloudOn?'ON':sk.icloudStatus==='off'?'OFF':'Unknown'),'Blacklist: '+(sk.blacklisted?'BLACKLISTED':sk.blacklistStatus==='clean'?'Clean':'Unknown')].filter(Boolean).join(' · ');
+ const costLine=(sk.cost!=null?'Cost: $'+Number(sk.cost).toFixed(2):'')+(sk.balance!=null?' · SickW balance: $'+Number(sk.balance).toFixed(2):'');
+ return'<div class="sk-box '+cls+'"><b>'+esc(head)+'</b><div style="margin-top:4px">'+esc(meta)+'</div>'+(flags.length?'<ul>'+flags.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>':'')+(costLine?'<div class="muted" style="margin-top:4px;font-size:12px">'+esc(costLine)+'</div>':'')+'</div>';
+}
+function buildDealPayload(r){
+ const imei=normalizeImei(r.imei);
+ const cond=mapGradeToCondition(r.grade,[r.condition,r.deductions].filter(Boolean).join(' '));
+ const lockCarrier=normalizeLockCarrier(r.lockCarrier,r.storage);
+ const skNote=r.sickw?(hasSickwRedFlag(r.sickw)?'SickW WARN: '+sickwRedFlags(r.sickw).join('; '):'SickW: '+(r.sickw.overall||'checked').toUpperCase()):'';
+ const notesParts=[r.no,r.deductions?'Deds: '+r.deductions:'',r.condition,skNote,r.notes].filter(Boolean);
+ return{
+  action:'deal',
+  deal:{
+   buyDate:r.date||todayISO(),
+   model:r.model||'',
+   storage:extractStorageOnly(r.storage),
+   condition:cond,
+   imei:imei,
+   lockCarrier:lockCarrier,
+   buyPrice:r.paid!=null?Number(r.paid):'',
+   sellPrice:r.salePrice!=null?Number(r.salePrice):'',
+   notes:notesParts.join(' | '),
+   soldOn:r.saleDate||''
+  }
+ };
+}
+function matchModelInCatalog(skModel,skStorage,skCarrier){
+ const items=catalog('electronics').items;
+ if(!items.length||!skModel)return null;
+ const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ const target=norm(skModel).replace(/\b(apple|gb|tb|mm|5g|lte|wifi|cellular|global|usa|a\d{4})\b/g,' ').replace(/\s+/g,' ').trim();
+ const toks=target.split(' ').filter(Boolean);
+ if(!toks.length)return null;
+ const wantStor=extractStorageOnly(skStorage||skModel).toLowerCase();
+ const wantUnlk=skCarrier&&skCarrier.toLowerCase()==='unlocked';
+ const wantLock=skCarrier&&skCarrier.toLowerCase()!=='unlocked';
+ let best=null,bestScore=0;
+ for(const it of items){
+  const hay=norm(it.title+' '+it.model);
+  let score=0;
+  for(const t of toks){if(hay.includes(t))score+=(/^\d+$/.test(t)?3:2)}
+  if(score===0)continue;
+  for(const w of ['pro','max','plus','mini','air','ultra','se','fold','flip']){
+   const inT=toks.includes(w),inH=hay.split(' ').includes(w);
+   if(inT&&inH)score+=4;else if(inT!==inH)score-=3;
+  }
+  if(wantStor&&extractStorageOnly(it.storage).toLowerCase()===wantStor)score+=3;
+  const v=String(it.variant||'').toLowerCase();
+  if(wantUnlk&&/unlk|unlock/.test(v))score+=2;
+  if(wantLock&&/\block/.test(v))score+=2;
+  if(score>bestScore){bestScore=score;best=it}
+ }
+ return bestScore>=4?best:null;
+}
+function plainDedLabel(name){
+ const n=String(name||'').trim();const l=n.toLowerCase();
+ if(/cracked back|back glass/.test(l))return'Is the back glass cracked?';
+ if(/face ?id.*rear cam|rear cam.*face ?id/.test(l))return'Broken Face ID or rear camera?';
+ if(/face ?id/.test(l))return'Is Face ID broken?';
+ if(/cam(era)? lens/.test(l))return'Is a camera lens cracked?';
+ if(/rear cam/.test(l))return'Rear camera spotting or broken?';
+ if(/batt(ery)?.*(serv|80|85|<)/.test(l))return'Battery service warning / under 80%?';
+ if(/ear speaker/.test(l))return'Bad ear speaker?';
+ if(/frame ?wear|b-\//.test(l))return'Heavy frame wear / dents?';
+ if(/blacklisted|\bbl\b/.test(l))return'Blacklisted IMEI?';
+ if(/icloud|find my/.test(l))return'iCloud / Find My locked?';
+ if(/cracked screen|bad lcd/.test(l))return'Cracked screen or bad display?';
+ if(/t[- ]?mobile/.test(l))return'T-Mobile carrier bonus / adjustment?';
+ return n;
+}
+function isKnownDed(name){
+ return/cracked|back|face ?id|cam|batt|speaker|frame|blacklisted|\bbl\b|icloud|screen|lcd|t[- ]?mobile|lock|carrier/i.test(String(name||''));
+}
+function defaultWiz(){return{step:1,imei:'',sickw:null,sickwBusy:false,sickwErr:'',powersOn:null,lockCarrier:'',icloudOn:false,customPaid:null,manualPick:false,q:''}}
+
+let OFF={mode:'wizard',cat:'electronics',dev:'All',q:'',item:null,grade:0,deds:{},qty:1,exp:'',group:null,showAll:false,wiz:defaultWiz()};
 function devTypes(){const m=new Map();catalog('electronics').items.forEach(i=>m.set(i.deviceType,(m.get(i.deviceType)||0)+1));return[...m.entries()]}
 const dKey=d=>d.name+'|'+d.value;
 const dAmt=d=>d.kind==='pct'?d.value+'%':money(Math.abs(d.value));
@@ -286,7 +443,122 @@ function realLoaded(){return S.sheets.some(s=>!s.sample&&s.csv&&s.role!=='info')
 function connBanner(){const real=realLoaded();const n=catalog('electronics').items.filter(i=>!i.sample).length;const tabs=S.sheets.filter(s=>s.csv&&s.role!=='info').length;
  if(real)return '<div class="conn ok-b" id="connbar">✓ Price sheet connected · '+tabs+' tab'+(tabs===1?'':'s')+' · '+n+' items loaded'+(S.settings.lastRefreshFail?' · <span class="bad">last refresh failed (offline?)</span>':'')+'</div>';
  return '<a class="conn bad-b" id="connbar" href="#/settings"><b>⚠️ Not connected to price sheet, tap to connect</b><br><span>The list below is only the built-in SAMPLE (example prices). Paste your Google Sheet link in Settings to load every tab.</span></a>'}
-function viewOffer(){const sheets=activeSheets(OFF.cat);let h='<h2>Offer calculator</h2>'+connBanner()+'<div class="chips">'+[['electronics','📱 Electronics'],['supplies','💉 Diabetic supplies']].map(([c,l])=>'<button class="chip'+(OFF.cat===c?' on':'')+'" onclick="'+call('offCat',c)+'">'+l+'</button>').join('')+'</div>';
+
+function viewOfferWizard(){
+ const w=OFF.wiz||(OFF.wiz=defaultWiz());
+ const st=S.settings;
+ const cat=catalog('electronics');
+ const it=OFF.item?cat.items.find(i=>i.id===OFF.item):null;
+ const labels=['IMEI','Power','Screen','Body','Lock','Offer'];
+ let h='<div class="wiz-head"><h2>Offer wizard</h2><button class="btn sm sec" onclick="App.offMode(\'classic\')">Classic calculator</button></div>'+connBanner();
+ h+='<div class="wiz-steps">'+labels.map((lb,idx)=>'<div class="wiz-dot'+(idx+1<w.step?' done':idx+1===w.step?' now':'')+'" title="'+esc(lb)+'"></div>').join('')+'</div>';
+ h+='<p class="muted" style="margin:0 0 10px">Step '+w.step+' of 6 · <b>'+labels[w.step-1]+'</b>'+(w.step>1?' · <a href="#" onclick="App.wizBack();return false">← Back</a>':'')+' · <a href="#" onclick="App.wizReset();return false">Start over</a></p>';
+
+ if(w.step===1){
+  const cfg=getBridgeCfg();
+  const im=imeiStatus(w.imei);
+  h+='<div class="card"><h3>1. Check IMEI or pick model</h3><label>15-digit IMEI (dial *#06#)</label><input id="wiz_imei" type="text" inputmode="numeric" maxlength="19" placeholder="356938035643809" value="'+esc(w.imei)+'" oninput="App.wizImeiInput(this.value)">';
+  h+='<div id="wiz_imeist" class="'+(im.ok===false?'bad':im.ok?'ok':'muted')+'" style="font-size:13px;margin:4px 0 8px">'+esc(im.msg)+'</div>';
+  h+='<div class="row"><button class="btn" onclick="App.wizCheckSickw()"'+(w.sickwBusy?' disabled':'')+'>'+(w.sickwBusy?'Checking SickW…':'🔍 Check with SickW')+'</button><button class="btn sec" onclick="App.wizManualToggle()">📱 Pick manually</button></div>';
+  if(!cfg.configured)h+='<p class="muted" style="margin-top:8px">To run SickW checks, add your Apps Script Bridge URL & Token in <a href="#/settings">Settings</a>.</p>';
+  if(w.sickwErr)h+='<p class="bad" style="margin-top:8px">'+esc(w.sickwErr)+'</p>';
+  if(w.sickw)h+=renderSickwBanner(w.sickw);
+  h+='</div>';
+
+  if(it){
+   const sameGroup=cat.items.filter(x=>x.deviceType===it.deviceType&&x.title===it.title);
+   h+='<div class="card"><h3>Matched device</h3><p><b>'+esc(it.title)+'</b> <span class="pill gray">'+esc(it.deviceType)+'</span></p>';
+   if(sameGroup.length>1){
+    h+='<label>Confirm storage & lock</label><div class="chips">'+sameGroup.map(x=>{const sub=[x.storage,x.variant].filter(Boolean).join(' · ')||'Standard';return'<button class="chip'+(x.id===it.id?' on':'')+'" onclick="'+call('wizPickItem',x.id)+'">'+esc(sub)+'</button>'}).join('')+'</div>';
+   }else{
+    h+='<p class="muted">'+esc([it.storage,it.variant].filter(Boolean).join(' · ')||'Standard')+'</p>';
+   }
+   h+='<button class="btn block" onclick="App.wizGo(2)">Next: Powers on? →</button></div>';
+  }
+
+  if(w.manualPick||!it){
+   h+='<div class="card"><h3>Pick device from price sheet</h3><div class="chips"><button class="chip'+(OFF.dev==='All'?' on':'')+'" onclick="'+call('wizDev','All')+'">All</button>'+devTypes().map(([d])=>'<button class="chip'+(OFF.dev===d?' on':'')+'" onclick="'+call('wizDev',d)+'">'+esc(d)+'</button>').join('')+'</div>';
+   h+='<input id="wiz_q" type="search" placeholder="Search model (e.g. iphone 15 pro, s24)…" value="'+esc(w.q)+'" oninput="App.wizSearch(this.value)"><div id="wiz_res"></div></div>';
+   AFTER=()=>{renderWizRes()};
+  }
+ }
+ else if(w.step===2){
+  if(!it){w.step=1;return viewOfferWizard()}
+  h+='<div class="card"><h3>2. Does the '+esc(it.title)+' power on?</h3><p class="muted">'+esc([it.storage,it.variant].filter(Boolean).join(' · '))+'</p>';
+  h+='<div class="wiz-big"><button class="wiz-choice'+(w.powersOn===true?' on':'')+'" onclick="App.wizPower(true)">✓ Yes<small>Turns on & boots</small></button><button class="wiz-choice'+(w.powersOn===false?' on':'')+'" onclick="App.wizPower(false)">✗ No<small>Dead / DOA / Parts</small></button></div></div>';
+ }
+ else if(w.step===3){
+  if(!it){w.step=1;return viewOfferWizard()}
+  h+='<div class="card"><h3>3. Screen & overall condition</h3><p class="muted">Tap the matching buyer grade for '+esc(it.title+' '+it.storage)+'</p>';
+  h+=it.prices.map((p,i)=>'<button class="wiz-grade'+(OFF.grade===i?' on':'')+'" onclick="'+call('wizGrade',i)+'"><b>'+esc(p.label)+'</b><span>Buyer pays '+money(p.price)+'</span></button>').join('');
+  h+='</div>';
+ }
+ else if(w.step===4){
+  if(!it){w.step=1;return viewOfferWizard()}
+  const gi=Math.min(OFF.grade,it.prices.length-1);
+  const all=offDeds(it,it.prices[gi].label);
+  const mainDeds=all.filter(d=>isKnownDed(d.name));
+  const moreDeds=all.filter(d=>!isKnownDed(d.name));
+  const dedRow=d=>{const bonus=d.value<0;const k=dKey(d);return'<label class="toggle"><input type="checkbox"'+(OFF.deds[k]?' checked':'')+' onchange="'+call('wizDed',k,THIS)+'"><span>'+esc(plainDedLabel(d.name))+'<br><small class="muted">'+esc(d.name)+'</small></span><em'+(bonus?' style="color:#15803d"':'')+'>'+(bonus?'+':'−')+dAmt(d)+'</em></label>'};
+  h+='<div class="card"><h3>4. Body, camera & functions</h3><p class="muted">Tap Yes for any issue that applies.</p>';
+  if(!all.length)h+='<p class="muted">No deductions listed on the buyer sheet for this model.</p>';
+  else{
+   h+=mainDeds.map(dedRow).join('');
+   if(moreDeds.length)h+='<details style="margin-top:8px"><summary class="muted"><b>More deductions ('+moreDeds.length+')</b></summary>'+moreDeds.map(dedRow).join('')+'</details>';
+  }
+  h+='<button class="btn block" style="margin-top:12px" onclick="App.wizGo(5)">Next: Lock & iCloud →</button></div>';
+ }
+ else if(w.step===5){
+  if(!it){w.step=1;return viewOfferWizard()}
+  const curLC=w.lockCarrier||normalizeLockCarrier('',it.variant);
+  h+='<div class="card"><h3>5. Lock, carrier & Find My (iCloud)</h3>';
+  if(w.sickw)h+=renderSickwBanner(w.sickw);
+  else if(w.icloudOn)h+='<div class="sk-box sk-red"><b>⚠️ WARNING — iCloud / Find My is ON</b><div>Warning only — confirm Find My is removed before paying cash, or proceed as parts.</div></div>';
+  h+='<label>Lock / Carrier</label><div class="chips">'+LOCK_CARRIERS.map(lc=>'<button class="chip'+(curLC===lc?' on':'')+'" onclick="'+call('wizCarrier',lc)+'">'+esc(lc)+'</button>').join('')+'</div>';
+  h+='<label style="margin-top:12px">Is Find My / iCloud ON?</label><div class="wiz-big"><button class="wiz-choice'+(!w.icloudOn?' on':'')+'" onclick="App.wizIcloud(false)">✓ OFF<small>Clean / Signed out</small></button><button class="wiz-choice'+(w.icloudOn?' on':'')+'" onclick="App.wizIcloud(true)">⚠️ ON<small>Activation locked</small></button></div>';
+  h+='<button class="btn block" onclick="App.wizGo(6)">Next: See Offer →</button></div>';
+ }
+ else if(w.step===6){
+  if(!it){w.step=1;return viewOfferWizard()}
+  const gi=Math.min(OFF.grade,it.prices.length-1);
+  const gl=it.prices[gi].label;
+  const sel=offDeds(it,gl).filter(d=>OFF.deds[dKey(d)]);
+  const c=calcOffer({base:it.prices[gi].price,deds:sel,qty:OFF.qty,marginType:st.marginType,marginValue:st.marginValue,round5:st.round5,pctMode:st.pctMode});
+  const paid=w.customPaid!=null?w.customPaid:c.offer;
+  const liveProfit=round2(c.payout-paid);
+  const cond=mapGradeToCondition(gl,sel.map(d=>d.name).join(' '));
+  const curLC=w.lockCarrier||normalizeLockCarrier('',it.variant)||'Unlocked';
+  h+='<div class="card"><h3>'+esc(it.title)+' · '+esc(extractStorageOnly(it.storage)||it.storage||'Standard')+'</h3><p class="muted">'+esc(gl)+' → Sheet condition: <b>'+esc(cond)+'</b> · '+esc(curLC)+(w.imei?' · IMEI '+esc(w.imei):'')+'</p>';
+  if(w.sickw)h+=renderSickwBanner(w.sickw);
+  else if(w.icloudOn)h+='<div class="sk-box sk-red"><b>⚠️ WARNING — iCloud / Find My marked ON</b><div>Warning only — Close Deal is still enabled.</div></div>';
+  h+='<div class="res"><div><b>'+money(c.payout)+'</b><span>Buyer pays</span></div><div><b class="ok" id="wiz_offer">'+money(paid)+'</b><span>Your offer</span></div><div><b id="wiz_prof" class="'+(liveProfit>=0?'ok':'bad')+'">'+money(liveProfit)+'</b><span>Your profit</span></div></div>';
+  if(sel.length)h+='<p class="muted" style="margin-top:8px">Deductions: '+sel.map(d=>esc(d.name)+' ('+(d.value<0?'+':'−')+dAmt(d)+')').join(', ')+'</p>';
+  h+='<label>Adjust price paid ($)</label><input id="wiz_paid" type="number" inputmode="decimal" value="'+esc(paid)+'" oninput="App.wizPaid(this.value)">';
+  if(!w.imei)h+='<label>IMEI (needed to sync to 2027 Buys Log)</label><input type="text" inputmode="numeric" maxlength="19" placeholder="Enter 15-digit IMEI" value="'+esc(w.imei)+'" oninput="App.wizImeiInput(this.value)">';
+  h+='<button class="btn block go-close" style="margin-top:12px" onclick="App.wizCloseDeal()">✓ Close Deal & Sync to Sheet</button>';
+  h+='<button class="btn sec block" style="margin-top:8px" onclick="App.wizSaveDraft()">Save as draft buyback (no sync yet)</button></div>';
+ }
+ return h;
+}
+function renderWizRes(){
+ const el=$('#wiz_res');if(!el)return;
+ const w=OFF.wiz;const toks=String(w.q||'').toLowerCase().split(/\s+/).filter(Boolean);
+ const items=catalog('electronics').items.filter(i=>{if(OFF.dev!=='All'&&i.deviceType!==OFF.dev)return false;const s=(i.deviceType+' '+i.title+' '+i.model+' '+i.storage+' '+(i.variant||'')).toLowerCase().replace(/gb\b/g,' gb ');return toks.every(t=>s.includes(t.replace(/gb$/,'')))});
+ const groups=[],gm=new Map();
+ items.forEach(i=>{const k=groupKey(i);let g=gm.get(k);if(!g){g={k,title:i.title,dev:i.deviceType,items:[]};gm.set(k,g);groups.push(g)}g.items.push(i)});
+ let out='';const shown=groups.slice(0,40);
+ for(const g of shown){
+  const open=OFF.group===g.k||groups.length<=8||toks.length>0;
+  out+='<button class="item grp'+(OFF.group===g.k?' on':'')+'" onclick="'+call('wizGroup',g.k)+'"><b>'+esc(g.title)+'</b> <span class="pill gray">'+esc(g.dev)+'</span><span style="float:right">'+(open?'▾':'▸')+'</span></button>';
+  if(open){for(const i of g.items){const sub=[i.storage,i.variant].filter(Boolean).join(' · ')||'Standard';out+='<button class="item sub'+(i.id===OFF.item?' on':'')+'" onclick="'+call('wizPickItem',i.id)+'">↳ '+esc(sub)+'</button>'}}
+ }
+ el.innerHTML=out||'<p class="muted">No matching models.</p>';
+}
+
+function viewOffer(){
+ if(OFF.mode!=='classic')return viewOfferWizard();
+ const sheets=activeSheets(OFF.cat);
+ let h='<div class="wiz-head"><h2>Offer calculator</h2><button class="btn sm sec" onclick="App.offMode(\'wizard\')">✨ Guided wizard</button></div>'+connBanner()+'<div class="chips">'+[['electronics','📱 Electronics'],['supplies','💉 Diabetic supplies']].map(([c,l])=>'<button class="chip'+(OFF.cat===c?' on':'')+'" onclick="'+call('offCat',c)+'">'+l+'</button>').join('')+'</div>';
  if(OFF.cat==='electronics'){const dt=devTypes();h+='<div class="devgrid" id="devgrid"><button class="devbtn'+(OFF.dev==='All'?' on':'')+'" data-dev="All" onclick="'+call('offDev','All')+'"><b>All devices</b><span>'+catalog('electronics').items.length+' items</span></button>'+dt.map(([d,n])=>'<button class="devbtn'+(OFF.dev===d?' on':'')+'" data-dev="'+esc(d)+'" onclick="'+call('offDev',d)+'"><b>'+esc(d)+'</b><span>'+n+' items</span></button>').join('')+'</div>'}
  if(!sheets.length)h+='<div class="card">'+(OFF.cat==='supplies'?'<b>No diabetic-supplies price sheet connected yet.</b><p class="muted">When you have the supplies price sheet, add it in <a href="#/settings">Settings → Price sheets</a>.</p>':'No price sheet yet. <a href="#/settings">Add one in Settings</a>.')+'</div>';
  const fetched=sheets.filter(s=>!s.sample&&s.fetchedAt).map(s=>s.fetchedAt);if(fetched.length)h+='<p class="muted" id="pricestamp">Prices refreshed '+esc(new Date(Math.max(...fetched)).toLocaleString('en-US',{timeZone:'America/New_York'}))+' ET · <a href="#" onclick="App.refreshAll();return false">Refresh prices</a>'+(S.sheets.some(s=>s.role==='info'&&s.csv)?' · <a href="#/terms">Buyer terms & grading</a>':'')+'</p>';
@@ -319,15 +591,22 @@ function renderOffCalc(){const el=$('#offcalc');if(!el)return;const cat=catalog(
 let BBQ='';
 function viewBuybacks(){return'<h2>Buybacks</h2><div class="row"><button class="btn" onclick="'+call('newBuyback')+'">+ New buyback</button><a class="btn sec" href="#/offer">🧮 Calculator</a></div><div class="card"><input type="search" placeholder="Search name, alias, IMEI, model, buyer, ID…" value="'+esc(BBQ)+'" oninput="App.bbSearch(this.value)"><div id="bblist"></div></div>'+(AFTER=renderBB,'')}
 function renderBB(){const el=$('#bblist');if(!el)return;const q=BBQ.toLowerCase().trim();const list=S.records.filter(r=>{if(!q)return true;const c=custOf(r)||{};return[r.no,r.model,r.storage,r.imei,r.soldTo,r.notes,r.grade,c.alias,c.realName,c.no,c.phone].join(' ').toLowerCase().includes(q)});
- el.innerHTML=list.length?list.slice(0,200).map(r=>{const c=custOf(r);const p=profitOf(r);return'<a class="item" href="#/buyback/'+r.id+'"><b>'+esc(r.model||'(no model)')+'</b> '+esc(r.storage)+(r.qty>1?' ×'+r.qty:'')+' <span style="float:right" class="'+(p>=0?'ok':'bad')+'">'+money(p)+'</span><br><span class="muted">'+esc(r.no)+' · '+esc(r.date)+' · '+esc(c?c.alias:'no customer')+(c&&c.realName?' ('+esc(c.realName)+')':'')+' · paid '+money(r.paid)+(r.soldTo?' · sold to '+esc(r.soldTo):'')+'</span> '+(r.signature?'<span class="pill">signed</span>':'<span class="pill amber">unsigned</span>')+'</a>'}).join(''):'<p class="muted">No buybacks'+(q?' match':' yet')+'.</p>'}
+ el.innerHTML=list.length?list.slice(0,200).map(r=>{const c=custOf(r);const p=profitOf(r);return'<a class="item" href="#/buyback/'+r.id+'"><b>'+esc(r.model||'(no model)')+'</b> '+esc(r.storage)+(r.qty>1?' ×'+r.qty:'')+' <span style="float:right" class="'+(p>=0?'ok':'bad')+'">'+money(p)+'</span><br><span class="muted">'+esc(r.no)+' · '+esc(r.date)+' · '+esc(c?c.alias:'no customer')+(c&&c.realName?' ('+esc(c.realName)+')':'')+' · paid '+money(r.paid)+(r.soldTo?' · sold to '+esc(r.soldTo):'')+'</span> '+(r.signature?'<span class="pill">signed</span>':'<span class="pill amber">unsigned</span>')+(r.syncStatus==='synced'?' <span class="pill">Synced ✓</span>':r.syncStatus==='pending'?' <span class="pill amber">Pending sync</span>':'')+'</a>'}).join(''):'<p class="muted">No buybacks'+(q?' match':' yet')+'.</p>'}
 function viewBuyback(id){const r=byId('records',id);if(!r)return'<p>Record not found. <a href="#/buybacks">Back</a></p>';const c=custOf(r);
  let h='<p><a href="#/buybacks">← Buybacks</a></p><h2>'+esc(r.no)+' · '+esc(r.model||'New buyback')+'</h2>';
+ if(r.closed){
+  if(r.syncStatus==='synced')h+='<div class="sync-bar ok"><span>✓ Synced to 2027 Buys Log'+(r.syncRow?' (Row '+r.syncRow+')':'')+'</span><button class="btn sm sec" onclick="'+call('syncRecord',id,false)+'">Re-sync</button></div>';
+  else h+='<div class="sync-bar '+(r.syncError?'err':'pend')+'"><span>⏳ Pending sheet sync'+(r.syncError?' · '+esc(r.syncError):'')+'</span><button class="btn sm" onclick="'+call('syncRecord',id,false)+'">Retry sync</button></div>';
+ }else{
+  h+='<div class="sync-bar pend"><span>Draft buyback (not synced to sheet)</span><button class="btn sm" onclick="'+call('closeExisting',id)+'">Close Deal & Sync</button></div>';
+ }
  h+='<div class="card"><h3>Seller</h3>';
  if(c){h+='<p><span class="pill">'+esc(c.no)+'</span> Alias on seller copy: <b>'+esc(c.alias)+'</b></p>'+fld('customers',c,'realName','Real full name (private, only on your internal copy)',{ph:'Kept only on this phone'})+fld('customers',c,'phone','Phone (private)',{type:'tel'})+fld('customers',c,'idNotes','ID notes (private), e.g. license state + last 4',{})+'<button class="btn sm sec" onclick="'+call('recCust',id,'')+'">Change customer</button>'}
  else{h+='<button class="btn" onclick="'+call('recNewCust',id)+'">+ New customer (auto alias)</button>'+(S.customers.length?'<label>…or existing customer</label><select onchange="App.recCust(\''+id+'\',this.value)"><option value="">Choose…</option>'+S.customers.map(x=>'<option value="'+x.id+'">'+esc(x.no+' · '+x.alias+(x.realName?' ('+x.realName+')':''))+'</option>').join('')+'</select>':'')}
  h+='</div><div class="card"><h3>Item</h3>'+fld('records',r,'kind','Type',{type:'select',options:[['phone','iPhone / electronics'],['supply','Diabetic supply'],['other','Other']]})+fld('records',r,'date','Date',{type:'date'})+fld('records',r,'model','Model / item')+'<div class="row"><div>'+fld('records',r,'storage','Storage / size')+'</div><div>'+fld('records',r,'grade','Grade / condition')+'</div><div>'+fld('records',r,'qty','Qty',{type:'number'})+'</div></div>';
+ h+=fld('records',r,'lockCarrier','Lock / Carrier',{type:'select',options:[['','Choose…'],...LOCK_CARRIERS.map(x=>[x,x])]});
  h+=fld('records',r,'imei',r.kind==='supply'?'Lot / serial (optional)':'IMEI or serial',{ph:'Dial *#06# for IMEI'})+'<div id="imeist" class="muted"></div>';
- if(r.kind==='phone')h+='<p class="muted">Before paying, run a blacklist / finance check on the IMEI (e.g. Phonecheck, or the carrier\'s check).</p>';
+ if(r.kind==='phone'){h+='<button class="btn sm sec" style="margin-top:6px" onclick="'+call('recSickw',id)+'">🔍 Check IMEI (SickW)</button><div id="rec_sickw">'+renderSickwBanner(r.sickw)+'</div>';}
  if(r.kind==='supply')h+=fld('records',r,'expDate','Expiration date',{type:'date'});
  h+=fld('records',r,'deductions','Deductions applied',{type:'textarea'})+fld('records',r,'condition','Condition notes',{type:'textarea'})+'</div>';
  h+='<div class="card"><h3>Money</h3><div class="row"><div>'+fld('records',r,'buyerPayout','Buyer payout',{type:'number'})+'</div><div>'+fld('records',r,'offer','Offer',{type:'number'})+'</div><div>'+fld('records',r,'paid','Paid to seller',{type:'number'})+'</div></div>';
@@ -400,12 +679,13 @@ function viewBuyers(){const q=BUYQ.toLowerCase();const list=S.buyers.filter(b=>!
 function viewBuyer(id){const b=byId('buyers',id);if(!b)return'<p>Not found.</p>';const deals=S.leads.filter(l=>l.buyerId===id);
  return'<p><a href="#/buyers">← Buyers</a></p><h2>'+esc(b.name||'New buyer')+'</h2><div class="card">'+fld('buyers',b,'name','Name')+fld('buyers',b,'company','Company / LLC')+'<div class="row"><div>'+fld('buyers',b,'phone','Phone',{type:'tel'})+'</div><div>'+fld('buyers',b,'email','Email',{type:'email'})+'</div></div>'+(b.phone?'<div class="row"><a class="btn sm" href="tel:'+esc(b.phone)+'">📞 Call</a><a class="btn sm sec" href="sms:'+esc(b.phone)+'">💬 Text</a></div>':'')+'</div><div class="card"><h3>Buy box</h3>'+fld('buyers',b,'areas','Areas (towns or zips, comma separated)',{ph:'Manchester, Bedford, 03103'})+fld('buyers',b,'types','Property types',{ph:'Single Family, Multi-Family'})+'<div class="row"><div>'+fld('buyers',b,'minPrice','Min price',{type:'number'})+'</div><div>'+fld('buyers',b,'maxPrice','Max price',{type:'number'})+'</div></div>'+fld('buyers',b,'strategy','Strategy',{type:'select',options:['','Flip','Buy & hold / rental','BRRRR','Owner occupant','Developer','Other']})+fld('buyers',b,'pof','Proof of funds on file',{type:'check'})+fld('buyers',b,'buyBox','Buy box details (condition, max rehab, closing speed…)',{type:'textarea'})+fld('buyers',b,'lastContact','Last contacted',{type:'date'})+fld('buyers',b,'notes','Notes',{type:'textarea'})+'</div>'+(deals.length?'<div class="card"><h3>Deals assigned</h3>'+deals.map(l=>'<a class="item" href="#/deal/'+l.id+'">'+esc(l.address)+' · '+esc(l.stage)+'</a>').join('')+'</div>':'')+'<button class="btn bad sm" onclick="'+call('delBuyer',id)+'">Delete buyer</button>'}
 
-function viewSettings(){const st=S.settings;const key=localStorage.getItem(KEYK)||'';const ym=todayISO().slice(0,7);const calls=+(localStorage.getItem('ccrm_rc_'+ym)||0);
+function viewSettings(){const st=S.settings;const key=localStorage.getItem(KEYK)||'';const bUrl=localStorage.getItem(BRIDGE_URL_K)||'';const bTok=localStorage.getItem(BRIDGE_TOK_K)||'';const pendCnt=S.records.filter(r=>r.closed&&r.syncStatus==='pending').length;const ym=todayISO().slice(0,7);const calls=+(localStorage.getItem('ccrm_rc_'+ym)||0);
  let h='<h2>Settings</h2><div class="card"><h3>Offers</h3>'+fld('settings',{id:'',...st},'business','Business name on bill of sale').replace(/App\.setF\(&quot;settings&quot;,&quot;&quot;/,'App.setF(&quot;settings&quot;,&quot;&quot;')+'<div class="row"><div>'+fld('settings',{id:'',...st},'marginType','Target margin type',{type:'select',options:[['pct','Percent of buyer payout'],['usd','Dollars per item']]})+'</div><div>'+fld('settings',{id:'',...st},'marginValue','Target margin',{type:'number'})+'</div></div>'+fld('settings',{id:'',...st},'round5','Round offers down to the nearest $5',{type:'check'})+fld('settings',{id:'',...st},'pctMode','How % deductions stack',{type:'select',options:[['compound','Compound (50% + 50% = 75% off)'],['add','Add up (50% + 50% = 100% off)']]})+'</div>';
  h+='<div class="card"><h3>Price sheets</h3><p class="muted">In Google Sheets: File → Share → Publish to web → pick the tab → <b>Comma-separated values (.csv)</b> → Publish → copy the link. Add one link per tab.</p>'+fld('settings',{id:'',...st},'useSamples','Show built-in SAMPLE sheets',{type:'check'});
  h+='<div class="card" style="background:#f0fdfa"><b>Connect the buyer sheet (all tabs)</b><p class="muted">Paste the Google Sheet link. All tabs load as electronics and refresh every time the app opens.</p>'+(S.settings.fixitId?'<p class="ok">✓ Connected</p>':'')+'<input id="fx_link" type="url" placeholder="https://docs.google.com/spreadsheets/d/…"><button class="btn" onclick="App.connectBox()">Connect & load</button><label class="btn sec block">Import price bundle (JSON file)<input type="file" accept="application/json,.json" style="display:none" onchange="App.importBundle(this)"></label></div>';
  h+=S.sheets.map(s=>'<div class="item"><b>'+esc(s.name)+'</b> <span class="pill gray">'+esc(s.category)+' · '+esc(s.deviceType||s.role)+'</span><br><span class="muted">'+(s.fetchedAt?'Fetched '+esc(new Date(s.fetchedAt).toLocaleString()):'Not fetched')+(s.error?' · <span class="bad">'+esc(s.error)+'</span>':'')+'</span><div class="row"><a class="btn sm sec" href="#/sheet/'+s.id+'">'+(s.parser==='blocks'?'Details':'Map columns')+'</a><button class="btn sm sec" onclick="'+call('refreshSheet',s.id)+'">Refresh</button><button class="btn sm bad" onclick="'+call('delSheet',s.id)+'">Remove</button></div></div>').join('');
  h+='<button class="btn block" onclick="App.refreshAll()">↻ Refresh prices</button><details><summary><b>+ Add a price sheet</b></summary><label>Name</label><input id="ns_name" placeholder="e.g. Buyer A iPhones"><div class="row"><div><label>Category</label><select id="ns_cat"><option value="electronics">Electronics</option><option value="supplies">Diabetic supplies</option></select></div><div><label>This tab contains</label><select id="ns_role"><option value="prices">Prices (one row per model/item)</option><option value="deductions">Deduction list (one row per deduction)</option></select></div></div><label>Published CSV link</label><input id="ns_url" type="url" placeholder="https://docs.google.com/spreadsheets/d/e/…/pub?output=csv"><button class="btn" onclick="App.addSheet()">Add & fetch</button></details></div>';
+ h+='<div class="card"><h3>SickW & Google Sheet Bridge</h3><p class="muted">Connect your Google Apps Script Web App bound to <b>2027 Buys Log</b>. Saved only on this phone (never included in exported backups).</p><label>Bridge Web App URL</label><input id="br_url" type="url" autocomplete="off" value="'+esc(bUrl)+'" onchange="App.setBridgeUrl(this.value)" placeholder="https://script.google.com/macros/s/…/exec"><label>Bridge Token</label><input id="br_tok" type="password" autocomplete="off" value="'+esc(bTok)+'" onchange="App.setBridgeTok(this.value)" placeholder="Shared secret token"><div class="row" style="margin-top:8px"><button class="btn" onclick="App.testBridge()">Test Connection</button>'+(pendCnt?'<button class="btn sec" onclick="App.flushSyncs(true)">Sync '+pendCnt+' pending</button>':'')+'</div><div id="br_status" class="muted" style="margin-top:6px"></div></div>';
  h+='<div class="card"><h3>Real estate & RentCast</h3><label>RentCast API key (saved only in this browser, never exported)</label><input type="password" autocomplete="off" value="'+esc(key)+'" onchange="App.setKey(this.value)" placeholder="Paste key from app.rentcast.io/app/api"><p class="muted">Requests used this month on this phone: '+calls+' / 50 free.</p><div class="row"><div>'+fld('settings',{id:'',...st},'maoPct','Default MAO % of ARV',{type:'number'})+'</div><div>'+fld('settings',{id:'',...st},'defaultFee','Default assignment fee',{type:'number'})+'</div></div><div class="row"><div>'+fld('settings',{id:'',...st},'compRadius','Default comp radius (mi)',{type:'number'})+'</div><div>'+fld('settings',{id:'',...st},'compDays','Default comp max age (days)',{type:'number'})+'</div></div></div>';
  h+='<div class="card"><h3>Backup</h3><p class="muted">All data lives only on this phone, in this browser. Export a backup file and keep it somewhere private (it contains real seller names). Last export: '+(st.lastExport?esc(new Date(st.lastExport).toLocaleString()):'never')+'</p><button class="btn block" onclick="App.exportData()">⬇️ Export backup (JSON)</button><label class="btn block sec">⬆️ Import backup<input type="file" accept="application/json,.json" style="display:none" onchange="App.importFile(this)"></label><p class="muted" id="persist"></p></div>';
  h+='<div class="card"><h3>Danger zone</h3><button class="btn bad sm" onclick="App.wipe()">Erase all data on this phone</button></div><p class="muted">Cashout CRM v1 · no server · data: IndexedDB on this device.</p>';
@@ -480,6 +760,168 @@ const App={setF,
  buyQ(v){BUYQ=v;rerender()},
  delBuyer(id){if(!confirm('Delete this buyer?'))return;S.buyers=S.buyers.filter(b=>b.id!==id);saveNow();go('#/buyers')},
  setKey(v){v=v.trim();if(v)localStorage.setItem(KEYK,v);else localStorage.removeItem(KEYK);toast('RentCast key saved on this phone')},
+ setBridgeUrl(v){v=v.trim();if(v)localStorage.setItem(BRIDGE_URL_K,v);else localStorage.removeItem(BRIDGE_URL_K);toast('Bridge URL saved on this phone')},
+ setBridgeTok(v){v=v.trim();if(v)localStorage.setItem(BRIDGE_TOK_K,v);else localStorage.removeItem(BRIDGE_TOK_K);toast('Bridge token saved on this phone')},
+ async testBridge(){
+  const el=$('#br_status');if(el)el.textContent='Testing connection…';
+  try{
+   const res=await bridgePost({action:'ping'});
+   const msg='✓ Connected to '+(res.sheet||'2027 Buys Log')+' · SickW '+(res.sickwConfigured?'ready':'API key not set yet');
+   if(el){el.textContent=msg;el.className='ok'}toast('Bridge connected');
+  }catch(e){
+   if(el){el.textContent='✗ '+(e.message||e);el.className='bad'}toast('Bridge test failed');
+  }
+ },
+ offMode(m){OFF.mode=m;rerender()},
+ wizReset(){OFF.item=null;OFF.grade=0;OFF.deds={};OFF.wiz=defaultWiz();rerender()},
+ wizGo(step){OFF.wiz.step=Math.max(1,Math.min(6,step));rerender()},
+ wizBack(){if(OFF.wiz.step>1){OFF.wiz.step--;rerender()}},
+ wizImeiInput(v){
+  OFF.wiz.imei=normalizeImei(v);
+  const im=imeiStatus(OFF.wiz.imei);
+  const e=$('#wiz_imeist');if(e){e.textContent=im.msg;e.className=im.ok===false?'bad':im.ok?'ok':'muted'}
+ },
+ wizManualToggle(){OFF.wiz.manualPick=!OFF.wiz.manualPick;rerender()},
+ wizDev(d){OFF.dev=d;OFF.group=null;rerender()},
+ wizSearch(v){OFF.wiz.q=v;renderWizRes()},
+ wizGroup(k){OFF.group=OFF.group===k?null:k;renderWizRes()},
+ wizPickItem(id){
+  OFF.item=id;OFF.grade=0;OFF.deds={};OFF.wiz.customPaid=null;
+  const it=catalog('electronics').items.find(i=>i.id===id);
+  if(it&&!OFF.wiz.lockCarrier)OFF.wiz.lockCarrier=normalizeLockCarrier('',it.variant);
+  OFF.wiz.manualPick=false;rerender();
+ },
+ async wizCheckSickw(){
+  const w=OFF.wiz;const imei=normalizeImei(w.imei);w.imei=imei;w.sickwErr='';
+  if(!luhnValid(imei)){w.sickwErr='Enter a valid 15-digit IMEI first (Luhn check failed).';rerender();return}
+  if(!getBridgeCfg().configured){w.sickwErr='Set Bridge URL & Token in Settings first.';rerender();return}
+  w.sickwBusy=true;rerender();
+  try{
+   const res=await bridgePost({action:'imei',imei});
+   w.sickw=Object.assign({checkedAt:new Date().toISOString()},res);
+   if(res.carrier)w.lockCarrier=normalizeLockCarrier(res.carrier,res.lockStatus);
+   w.icloudOn=Boolean(res.icloudOn);
+   const match=matchModelInCatalog(res.model,res.storage,w.lockCarrier);
+   if(match){OFF.item=match.id;OFF.grade=0;OFF.deds={};w.customPaid=null;w.manualPick=false}
+   else{w.manualPick=true}
+   toast('SickW check complete');
+  }catch(e){w.sickwErr=e.message||String(e);toast('SickW check failed')}
+  finally{w.sickwBusy=false;rerender()}
+ },
+ wizPower(yes){
+  OFF.wiz.powersOn=yes;
+  const it=catalog('electronics').items.find(i=>i.id===OFF.item);
+  if(!yes&&it){
+   const doaIdx=it.prices.findIndex(p=>/doa|parts|not testable/i.test(p.label));
+   OFF.grade=doaIdx>=0?doaIdx:it.prices.length-1;
+   OFF.wiz.step=4;
+  }else{OFF.wiz.step=3}
+  rerender();
+ },
+ wizGrade(i){OFF.grade=i;OFF.wiz.customPaid=null;OFF.wiz.step=4;rerender()},
+ wizDed(k,el){OFF.deds[k]=el.checked;OFF.wiz.customPaid=null},
+ wizCarrier(lc){OFF.wiz.lockCarrier=lc;rerender()},
+ wizIcloud(on){OFF.wiz.icloudOn=on;rerender()},
+ wizPaid(v){
+  const n=num(v);OFF.wiz.customPaid=n;
+  const it=catalog('electronics').items.find(i=>i.id===OFF.item);if(!it)return;
+  const st=S.settings;const gi=Math.min(OFF.grade,it.prices.length-1);const gl=it.prices[gi].label;
+  const sel=offDeds(it,gl).filter(d=>OFF.deds[dKey(d)]);
+  const c=calcOffer({base:it.prices[gi].price,deds:sel,qty:OFF.qty,marginType:st.marginType,marginValue:st.marginValue,round5:st.round5,pctMode:st.pctMode});
+  const paid=n!=null?n:c.offer;const prof=round2(c.payout-paid);
+  const oe=$('#wiz_offer');if(oe)oe.textContent=money(paid);
+  const pe=$('#wiz_prof');if(pe){pe.textContent=money(prof);pe.className=prof>=0?'ok':'bad'}
+ },
+ _wizBuildRecord(closeNow){
+  const w=OFF.wiz;const it=catalog('electronics').items.find(i=>i.id===OFF.item);if(!it)return null;
+  const st=S.settings;const gi=Math.min(OFF.grade,it.prices.length-1);const gl=it.prices[gi].label;
+  const sel=offDeds(it,gl).filter(d=>OFF.deds[dKey(d)]);
+  const c=calcOffer({base:it.prices[gi].price,deds:sel,qty:OFF.qty,marginType:st.marginType,marginValue:st.marginValue,round5:st.round5,pctMode:st.pctMode});
+  const paid=w.customPaid!=null?w.customPaid:c.offer;
+  const lc=w.lockCarrier||normalizeLockCarrier('',it.variant);
+  const dedsTxt=sel.map(d=>d.name+' ('+(d.value<0?'+':'−')+(d.kind==='pct'?d.value+'%':'$'+Math.abs(d.value))+')').join(', ');
+  const r=newRecord({
+   kind:'phone',model:it.title,storage:[it.storage,it.variant].filter(Boolean).join(' '),grade:gl,qty:OFF.qty,
+   imei:normalizeImei(w.imei),lockCarrier:lc,deductions:dedsTxt,
+   condition:mapGradeToCondition(gl,dedsTxt)+(w.icloudOn?' (iCloud ON)':''),
+   buyerPayout:c.payout,offer:c.offer,paid:paid,
+   notes:'Priced from: '+it.sheet+' ('+it.deviceType+')',
+   closed:Boolean(closeNow),closedAt:closeNow?new Date().toISOString():null,
+   sickw:w.sickw?JSON.parse(JSON.stringify(w.sickw)):null,
+   syncStatus:closeNow?'pending':''
+  });
+  return r;
+ },
+ async wizCloseDeal(){
+  const r=App._wizBuildRecord(true);if(!r)return;
+  OFF.item=null;OFF.grade=0;OFF.deds={};OFF.wiz=defaultWiz();
+  await saveNow();
+  go('#/buyback/'+r.id);
+  if(r.imei)await App.syncRecord(r.id,false);
+  else toast('Deal closed! Add IMEI to sync to 2027 Buys Log.');
+ },
+ wizSaveDraft(){
+  const r=App._wizBuildRecord(false);if(!r)return;
+  OFF.item=null;OFF.grade=0;OFF.deds={};OFF.wiz=defaultWiz();
+  saveNow();go('#/buyback/'+r.id);
+ },
+ async closeExisting(id){
+  const r=byId('records',id);if(!r)return;
+  r.closed=true;r.closedAt=new Date().toISOString();r.syncStatus='pending';
+  await saveNow();rerender();
+  if(r.imei)await App.syncRecord(id,false);
+  else toast('Deal closed — add IMEI to sync to sheet');
+ },
+ async recSickw(id){
+  const r=byId('records',id);if(!r)return;
+  const imei=normalizeImei(r.imei);
+  if(!luhnValid(imei)){toast('Enter a valid 15-digit IMEI first');return}
+  if(!getBridgeCfg().configured){toast('Configure Bridge URL & Token in Settings first');return}
+  toast('Checking IMEI with SickW…');
+  try{
+   const res=await bridgePost({action:'imei',imei});
+   r.imei=imei;
+   r.sickw=Object.assign({checkedAt:new Date().toISOString()},res);
+   if(res.carrier)r.lockCarrier=normalizeLockCarrier(res.carrier,res.lockStatus);
+   if(!r.model&&res.model)r.model=res.model;
+   if(!r.storage&&res.storage)r.storage=res.storage;
+   await saveNow();rerender();toast('SickW check saved');
+  }catch(e){toast('SickW error: '+(e.message||e))}
+ },
+ async syncRecord(id,silent){
+  const r=byId('records',id);if(!r)return{ok:false,error:'Not found'};
+  if(!normalizeImei(r.imei)){
+   r.syncStatus='pending';r.syncError='IMEI required to sync';await saveNow();
+   if(!silent){toast('Add an IMEI before syncing to 2027 Buys Log');rerender()}
+   return{ok:false,error:r.syncError};
+  }
+  if(!getBridgeCfg().configured){
+   r.syncStatus='pending';r.syncError='Bridge not configured in Settings';await saveNow();
+   if(!silent){toast('Set Bridge URL & Token in Settings to sync');rerender()}
+   return{ok:false,error:r.syncError};
+  }
+  try{
+   const res=await bridgePost(buildDealPayload(r));
+   r.syncStatus='synced';r.syncedAt=new Date().toISOString();r.syncRow=res.row||null;r.syncError='';
+   await saveNow();
+   if(!silent)toast('Synced to 2027 Buys Log (Row '+(res.row||'?')+')');
+   rerender();
+   return{ok:true,row:res.row};
+  }catch(e){
+   r.syncStatus='pending';r.syncError=e.message||String(e);await saveNow();
+   if(!silent)toast('Queued offline — will retry sync automatically');
+   rerender();
+   return{ok:false,error:r.syncError};
+  }
+ },
+ async flushSyncs(announce){
+  if(!getBridgeCfg().configured)return 0;
+  const pend=S.records.filter(r=>r.closed&&r.syncStatus==='pending'&&normalizeImei(r.imei));
+  let ok=0;
+  for(const r of pend){const res=await App.syncRecord(r.id,true);if(res.ok)ok++}
+  if(announce)toast(ok?'Synced '+ok+' pending deal'+(ok===1?'':'s'):'No pending deals synced');
+  return ok;
+ },
  async addSheet(){const name=$('#ns_name').value.trim()||'Price sheet';const url=$('#ns_url').value.trim();const sh={id:uid(),name,category:$('#ns_cat').value,role:$('#ns_role').value,url,csv:'',map:null};S.sheets.push(sh);saveNow();if(url){try{await fetchSheet(sh);toast('Sheet fetched')}catch(e){sh.error=e.message;toast('Fetch failed: '+e.message)}}saveNow();go('#/sheet/'+sh.id)},
  async refreshSheet(id){const sh=byId('sheets',id);try{await fetchSheet(sh);toast('Prices refreshed')}catch(e){sh.error=e.message;toast('Fetch failed: '+e.message)}saveNow();rerender()},
  async refreshAll(quiet){const hs=S.sheets.filter(s=>s.url);let ok=0,bad=0;await Promise.all(hs.map(async sh=>{try{await fetchSheet(sh);ok++}catch(e){sh.error=e.message;bad++}}));S.settings.lastRefreshFail=bad>0&&ok===0;if(ok&&!S.settings.autoSamplesOff&&S.sheets.some(s=>s.csv&&!s.sample)){S.settings.useSamples=false;S.settings.autoSamplesOff=true}await saveNow();if(!quiet)toast(hs.length?'Refreshed '+ok+(bad?', '+bad+' failed':''):'No sheets connected yet (sample in use)');const a=document.activeElement;if(!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.value))rerender();return{ok,bad}},
@@ -500,13 +942,13 @@ const App={setF,
  flush:()=>saveNow()};
 function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 window.App=App;
-window.CRM_TEST={parseBlocks,parseDeds,luhnValid,imeiStatus,calcOffer,parseCSV,parseAmount,catalog,genAlias,maoCalc,maoOf,arvOf,normalizeSheetUrl,guessMap,state:()=>S,flush:()=>saveNow()};
+window.CRM_TEST={parseBlocks,parseDeds,luhnValid,imeiStatus,calcOffer,parseCSV,parseAmount,catalog,genAlias,maoCalc,maoOf,arvOf,normalizeSheetUrl,guessMap,normalizeImei,mapGradeToCondition,extractStorageOnly,normalizeLockCarrier,sickwRedFlags,hasSickwRedFlag,buildDealPayload,matchModelInCatalog,plainDedLabel,getBridgeCfg,state:()=>S,off:()=>OFF,flush:()=>saveNow()};
 
 (async()=>{await load();try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(p=>{if(!p)navigator.storage.persist()})}catch(e){}
- window.addEventListener('hashchange',route);route();setTimeout(()=>App.autoRefresh(),50);
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&saveTimer)saveNow();else if(document.visibilityState==='visible')App.autoRefresh()});window.addEventListener('online',()=>App.autoRefresh());setInterval(()=>{if(document.visibilityState==='visible')App.autoRefresh()},10*60*1000);window.addEventListener('pagehide',()=>{if(saveTimer)saveNow()});
+ window.addEventListener('hashchange',route);route();setTimeout(()=>{App.autoRefresh();App.flushSyncs(false)},50);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&saveTimer)saveNow();else if(document.visibilityState==='visible'){App.autoRefresh();App.flushSyncs(false)}});window.addEventListener('online',()=>{App.autoRefresh();App.flushSyncs(false)});setInterval(()=>{if(document.visibilityState==='visible')App.autoRefresh()},10*60*1000);window.addEventListener('pagehide',()=>{if(saveTimer)saveNow()});
  window.addEventListener('afterprint',()=>{$('#print').innerHTML='';document.title='Cashout CRM'});
- if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js?v=3').catch(()=>{});
+ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js?v=4').catch(()=>{});
  document.body.dataset.ready='1'})();
 </script>
 </body></html>
